@@ -1,0 +1,54 @@
+{% extends "services/services_ctrl.html" %}
+{% load i18n l10n %}
+
+{% block active %}
+    {% if logins_disabled %}
+        <span class="badge bg-warning">{% translate "Logins disabled" %}</span>
+    {% else %}
+        {{ block.super }}
+    {% endif %}
+{% endblock active %}
+
+{% block url %}
+    {% if username %}
+        <a class="text-break" href="{{ connect_url }}">{% if server.is_ipv6 %}[{% endif %}<span id="{{ card_key }}-address">{{ server.address }}</span>{% if server.is_ipv6 %}]{% endif %}:<span id="{{ card_key }}-port">{{ server.port|unlocalize }}</span></a>
+        <span class="d-block mt-1">
+            <button type="button" class="btn btn-outline-primary btn-sm" data-mumble-copy="{{ card_key }}-address" data-mumble-status="{{ card_key }}-copy-status">
+                {% translate "Copy address" %}
+            </button>
+            <button type="button" class="btn btn-outline-primary btn-sm" data-mumble-copy="{{ card_key }}-port" data-mumble-status="{{ card_key }}-copy-status">
+                {% translate "Copy port" %}
+            </button>
+        </span>
+    {% endif %}
+{% endblock url %}
+
+{% block user %}
+    {% if username %}
+        {% translate "Username" %}: <span id="{{ card_key }}-username" class="text-break">{{ username }}</span>
+        <button type="button" class="btn btn-outline-primary btn-sm" data-mumble-copy="{{ card_key }}-username" data-mumble-status="{{ card_key }}-copy-status"
+                title="{% translate 'Copy username' %}" aria-label="{% translate 'Copy username' %}">
+            <i class="fa-regular fa-copy" aria-hidden="true"></i>
+        </button>
+    {% endif %}
+{% endblock user %}
+
+{% block extra %}
+    {% if username %}
+        <div id="{{ card_key }}-copy-status" role="status" class="small"
+             data-success="{% translate 'Copied to clipboard.' %}"
+             data-error="{% translate 'Copy unavailable. Copy the selected text manually.' %}"></div>
+    {% endif %}
+{% endblock extra %}
+
+{% block controls %}
+    {% if not logins_disabled %}
+        {{ block.super }}
+    {% endif %}
+    {% if connect_url %}
+        <a class="btn btn-success" href="{{ connect_url }}">
+            <i class="fa-solid fa-arrow-right fa-fw" aria-hidden="true"></i>
+            {% translate "Connect" %}
+        </a>
+    {% endif %}
+{% endblock controls %}

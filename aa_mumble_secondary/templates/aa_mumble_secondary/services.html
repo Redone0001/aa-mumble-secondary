@@ -1,0 +1,9 @@
+{% load static %}
+
+{% for card in cards %}
+    {% include "aa_mumble_secondary/service.html" with service_name=card.server.name server=card.server card_key=card.key username=card.username logins_disabled=card.logins_disabled connect_url=card.connect_url %}
+{% endfor %}
+
+{% if has_connection_details %}
+    <script src="{% static 'aa_mumble_secondary/copy.js' %}" defer></script>
+{% endif %}
