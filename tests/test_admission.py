@@ -1,4 +1,6 @@
+from importlib.util import find_spec
 from types import SimpleNamespace
+from unittest import skipIf, skipUnless
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
@@ -7,6 +9,9 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
 
+import allianceauth
+from allianceauth.authentication.models import UserProfile
+from allianceauth.eveonline.models import EveCharacter
 from allianceauth.services.modules.mumble.models import MumbleServerServer, MumbleUser
 
 from aa_mumble_secondary.admission import guard_callbacks, restrict_authenticate
@@ -99,6 +104,63 @@ class SecondaryAdmissionTests(TestCase):
         self.primary.save(update_fields=["virtual_servers"])
         with self.assertRaisesMessage(CommandError, "same Ice endpoint and virtual server"):
             call_command("mumble_secondary_authenticator", "--server_id=2")
+
+    @skipIf(find_spec("Ice"), "Requires a web-only installation without Ice")
+    def test_missing_ice_reports_the_installed_auth_version(self):
+        with self.assertRaisesMessage(CommandError, f"allianceauth[mumble]=={allianceauth.__version__}"):
+            call_command("mumble_secondary_authenticator", "--server-id=2")
+
+    @skipUnless(find_spec("Ice"), "Requires allianceauth[mumble]")
+    def test_stock_authenticator_enforces_policy_through_ice(self):
+        import Ice
+        from allianceauth.services.modules.mumble import authenticator
+
+        character = EveCharacter.objects.create(
+            character_id=94000123, character_name="Fleet Pilot", corporation_id=101, corporation_ticker="ABC",
+        )
+        UserProfile.objects.filter(user=self.member).update(main_character=character)
+        self.member.mumble.update_password("test-password")
+        self.secondary.virtual_servers = "0"
+        self.secondary.watchdog = 0
+        self.secondary.save(update_fields=["virtual_servers", "watchdog"])
+
+        # Keep the real Slice, callback adapter and stock runner. Replace the network endpoints.
+        server = Mock()
+        server.id.return_value = 0
+        server.ice_context.return_value = server
+        server.getConf.return_value = ""
+        meta = Mock()
+        meta.ice_context.return_value = meta
+        meta.getServer.return_value = server
+        meta.getBootedServers.return_value = [server]
+        communicator = Mock()
+        stock_runner = authenticator._run_ice_app_compat
+
+        def run_offline(app, args, initdata):
+            # Auth loads the MumbleServer module from the configured Slice just before this call.
+            with (
+                patch("MumbleServer.MetaPrx.uncheckedCast", return_value=meta),
+                patch.object(Ice, "initialize", return_value=communicator),
+            ):
+                return stock_runner(app, args, initdata)
+
+        with Ice.initialize() as ice, patch.object(authenticator, "_run_ice_app_compat", run_offline):
+            communicator.createObjectAdapterWithEndpoints.return_value = ice.createObjectAdapter("")
+            call_command("mumble_secondary_authenticator", "--server-id=2")
+            self.assertIs(authenticator._run_ice_app_compat, run_offline)
+            meta.getServer.assert_called_once_with(0)
+            server.setConf.assert_called_once_with("forceExternalAuth", "true")
+            proxy = server.setAuthenticator.call_args.args[0].ice_context(self.current.ctx)
+
+            def login():
+                return proxy.authenticate("Member_Fleet", "test-password", [], "certificate", True)
+
+            user_id, name, groups = login()
+            self.assertEqual(user_id, self.member_id)
+            self.assertEqual(name, "[ABC]Fleet Pilot")
+            self.assertIn("Fleet-Comms", groups)
+            self.policy.groups.clear()
+            self.assertEqual(login(), (-1, "", []))
 
     def test_admission_gate_is_installed_before_attachment_and_scoped_to_secondary(self):
         app = Mock()

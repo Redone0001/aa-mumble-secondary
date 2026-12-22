@@ -1,13 +1,17 @@
 # Secondary Mumble for Alliance Auth
 
-Adds a Mumble card to the Alliance Auth v5 **Services** page for each additional server you configure. Members use their existing Auth Mumble username and password. Each card offers **Connect**, a password-free `mumble://` link, and copy controls for the address, port, and username. The cards link to the built-in activation and password controls.
+Adds a Mumble card to the Alliance Auth 5 and 6 **Services** page for each additional server you configure. Members use their existing Auth Mumble username and password. Each card offers **Connect**, a password-free `mumble://` link, and copy controls for the address, port, and username. The cards link to the built-in activation and password controls.
+
+The `0.4.0a1` integration build was tested on Python 3.14 with Auth 5.6.0 and 5.7.1 (Django 5.2) and Auth 6.0.0a2 (Django 6.1). Auth 6.0.0a2 requires Python 3.12–3.15. Upgrading from `0.3.0` keeps the existing server records and group assignments. This build adds no plug-in migrations.
 
 ## Install and configure
 
-1. Keep the built-in Mumble app and its `MUMBLE_URL` in place. Install the plug-in in the Auth virtual environment.
+1. Keep the built-in Mumble app and its `MUMBLE_URL` in place. Install the [Mumble extra](https://allianceauth.readthedocs.io/en/latest/features/services/mumble.html#alliance-auth-dependencies) in the authenticator environment at the exact Auth version you use, for example `allianceauth[mumble]==6.0.0a2` for the AA 6 integration test. The web process can render cards without Ice.
+
+   With Auth and its dependencies already installed, install the plug-in in the Auth virtual environment. For a reproducible install, replace `codex/aa-v6-integration` with the full commit SHA you tested.
 
    ```sh
-   python -m pip install "aa-mumble-secondary @ git+https://github.com/Redone0001/aa-mumble-secondary.git@v0.3.0"
+   python -m pip install --no-deps "aa-mumble-secondary @ git+https://github.com/Redone0001/aa-mumble-secondary.git@codex/aa-v6-integration"
    ```
 
    For a Docker deployment, include the package in the custom Auth image used by your deployment and rebuild that image.
@@ -121,7 +125,9 @@ The secondary command reuses the Alliance Auth Mumble authenticator and applies 
 
 Verify with accounts that have `mumble.access_mumble` and different group memberships. Check that the primary card is available to both and that each additional card and login follows its own group selection. Switch off **Allow member logins** for one record and verify that it rejects fresh connections while the other servers still accept their eligible members.
 
-With the plug-in and Alliance Auth installed, run the integration tests from the repository root.
+## Tests
+
+Run the integration tests from the repository root. With `allianceauth[mumble]` installed, the suite exercises the stock Auth callback through an in-process Ice adapter. Without Ice, it checks the missing dependency message instead. Both configurations use SQLite and require no running Mumble server.
 
 ```sh
 python -m django test tests --settings=tests.settings

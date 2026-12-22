@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aa-mumble-secondary"
-version = "0.3.0"
-description = "Additional Mumble servers for Alliance Auth v5"
+version = "0.4.0a1"
+description = "Additional Mumble servers for Alliance Auth 5 and 6"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["allianceauth>=5,<6"]
+dependencies = ["allianceauth>=5,<7"]
 
 [tool.setuptools]
 include-package-data = false

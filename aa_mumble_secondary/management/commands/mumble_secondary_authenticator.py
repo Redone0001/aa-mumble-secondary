@@ -1,5 +1,6 @@
 from django.core.management.base import BaseCommand, CommandError
 
+import allianceauth
 from allianceauth.services.modules.mumble.models import MumbleServerServer
 
 from aa_mumble_secondary.admission import guard_callbacks
@@ -34,7 +35,10 @@ class Command(BaseCommand):
         try:
             from allianceauth.services.modules.mumble import authenticator
         except ImportError as error:
-            raise CommandError("Install the Alliance Auth Mumble dependencies in the authenticator environment.") from error
+            raise CommandError(
+                f"Could not load the Mumble authenticator ({error}). "
+                f"Check that 'allianceauth[mumble]=={allianceauth.__version__}' is installed in this environment."
+            ) from error
 
         run_stock_app = getattr(authenticator, "_run_ice_app_compat", None)
         if not callable(run_stock_app):
